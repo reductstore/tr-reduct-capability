@@ -9,7 +9,6 @@ const {
   CONFIG_PATH,
   STATE_DIR,
   stateDir,
-  bridgeVariantForReleases,
   capabilityHome,
   defaults,
   deepMerge,
@@ -25,8 +24,8 @@ test("defaults leave ReductBridge disabled when ROS is not detected", () => {
   assert.equal(config.store.bucket.name, "robot-data");
   assert.equal(config.store.bucket.quotaType, "FIFO");
   assert.equal(config.store.bucket.quotaSize, "1GB");
-  assert.equal(config.bridge.variant, "ros2-jazzy");
-  assert.equal(config.bridge.preset, "ros2");
+  assert.equal(config.bridge.variant, undefined);
+  assert.equal(config.bridge.preset, "ros");
   assert.equal(config.bridge.toml, "");
   assert.equal(config.bridge.enabled, false);
   assert.equal(config.autoStart, true);
@@ -47,11 +46,11 @@ test("readOrCreateApiToken generates a unique token and persists it", () => {
   assert.notEqual(readOrCreateApiToken(other), first);
 });
 
-test("the default bridge variant follows the robot's ROS release", () => {
-  assert.equal(bridgeVariantForReleases("humble"), "ros2-humble");
-  assert.equal(bridgeVariantForReleases("jazzy"), "ros2-jazzy");
-  assert.equal(bridgeVariantForReleases("noetic"), "ros1");
-  assert.equal(bridgeVariantForReleases(""), "ros2-jazzy");
+test("defaults detect the sourced ROS environment without storing a distro", () => {
+  const config = defaults({ ROS_DISTRO: "lyrical", ROS_VERSION: "2" });
+  assert.equal(config.bridge.enabled, true);
+  assert.equal(config.bridge.preset, "ros");
+  assert.equal(config.bridge.variant, undefined);
 });
 
 test("default configuration is below the capability state directory", () => {
@@ -103,17 +102,18 @@ test("deepMerge merges managed nested configuration without dropping siblings", 
   assert.equal(merged.store.bucket.name, "robot-data");
 });
 
-test("loadConfig reads the capability's private configuration file", () => {
+test("loadConfig migrates a stored bridge variant to automatic ROS detection", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tr-cfg-"));
   const file = path.join(dir, "config.json");
   fs.writeFileSync(
     file,
-    JSON.stringify({ bridge: { enabled: true, variant: "iot" } }),
+    JSON.stringify({ bridge: { enabled: true, variant: "ros2-jazzy" } }),
   );
 
   const loaded = loadConfig(file);
   assert.equal(loaded.bridge.enabled, true);
-  assert.equal(loaded.bridge.variant, "iot");
+  assert.equal(loaded.bridge.preset, "ros");
+  assert.equal(loaded.bridge.variant, undefined);
   assert.equal(loaded.store.httpPort, defaults().store.httpPort);
 });
 

@@ -13,7 +13,7 @@
     "prepack": "transitiveDev prepack",
     "cloud": "npm --prefix cloud start",
     "dev": "npm --prefix robot run dev",
-    "dev:start": "TR_BILLING_BYPASS=true transitiveDev all",
+    "dev:start": "TR_BILLING_BYPASS=true transitiveDev tmux",
     "dev:install": "npm --prefix robot install",
     "test": "npm --prefix robot run test",
     "lint": "eslint .",

@@ -63,6 +63,7 @@ test("exposes the complete Linux x64 native binary set from the manifest", () =>
     "reductstore",
     "reduct-bridge-ros2-jazzy",
     "reduct-bridge-ros2-humble",
+    "reduct-bridge-ros2-lyrical",
     "reduct-bridge-ros1",
     "reduct-bridge-iot",
   ]);
