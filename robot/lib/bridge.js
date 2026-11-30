@@ -1,26 +1,41 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const { BRIDGE_TOML_PATH, RUNTIME_DIR } = require("./config");
+const { BRIDGE_TOML_PATH, RUNTIME_DIR, rosVariant } = require("./config");
 const nativeProcess = require("./process");
 const { renderPreset } = require("./presets");
 
 const BRIDGE_BINARIES = {
   "ros2-jazzy": "reduct-bridge-ros2-jazzy",
   "ros2-humble": "reduct-bridge-ros2-humble",
+  "ros2-lyrical": "reduct-bridge-ros2-lyrical",
   ros1: "reduct-bridge-ros1",
   iot: "reduct-bridge-iot",
 };
 
-function binaryName(bridge) {
-  const binary = BRIDGE_BINARIES[bridge.variant];
-  if (!binary)
-    throw new Error(`Unsupported ReductBridge variant: ${bridge.variant}`);
+function variantFor(bridge, env = process.env) {
+  if (bridge.preset !== "ros") return "iot";
+  const variant = rosVariant(env);
+  if (variant) return variant;
+  throw new Error(
+    `Unsupported ROS distribution: ${env.ROS_DISTRO || "not detected"}`,
+  );
+}
+
+function binaryName(bridge, env = process.env) {
+  const binary = BRIDGE_BINARIES[variantFor(bridge, env)];
+  if (!binary) throw new Error("Unsupported ReductBridge variant");
   return binary;
 }
 
 function executable(bridge, options = {}) {
   return (
-    options.executable || path.join(__dirname, "..", "bin", binaryName(bridge))
+    options.executable ||
+    path.join(
+      __dirname,
+      "..",
+      "bin",
+      binaryName(bridge, options.env || process.env),
+    )
   );
 }
 
@@ -32,28 +47,34 @@ function tomlPath(options = {}) {
   return options.tomlPath || BRIDGE_TOML_PATH;
 }
 
-function writeToml(bridge, filePath = BRIDGE_TOML_PATH, store) {
+function writeToml(
+  bridge,
+  filePath = BRIDGE_TOML_PATH,
+  store,
+  env = process.env,
+) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const toml = bridge.toml?.trim()
     ? bridge.toml
-    : renderPreset(bridge.preset, store, bridge.variant);
+    : renderPreset(bridge.preset, store, variantFor(bridge, env));
   fs.writeFileSync(filePath, toml, { encoding: "utf8", mode: 0o600 });
   fs.chmodSync(filePath, 0o600);
   return filePath;
 }
 
-function buildEnvironment(bridge) {
-  const env = {};
-  if (bridge.variant === "ros1" || bridge.variant.startsWith("ros2-")) {
-    env.HOME = "/tmp";
+function buildEnvironment(bridge, env = process.env) {
+  const runtimeEnv = {};
+  const variant = variantFor(bridge, env);
+  if (variant === "ros1" || variant.startsWith("ros2-")) {
+    runtimeEnv.HOME = "/tmp";
   }
-  if (bridge.variant.startsWith("ros2-")) {
-    env.FASTDDS_BUILTIN_TRANSPORTS = "UDPv4";
+  if (variant.startsWith("ros2-")) {
+    runtimeEnv.FASTDDS_BUILTIN_TRANSPORTS = "UDPv4";
   }
   for (const variable of bridge.env || []) {
-    if (variable?.key) env[variable.key] = variable.value ?? "";
+    if (variable?.key) runtimeEnv[variable.key] = variable.value ?? "";
   }
-  return env;
+  return runtimeEnv;
 }
 
 function assertExecutable(file) {
@@ -78,15 +99,21 @@ async function stop(bridge, options) {
 async function start(bridge, options = {}) {
   await stop(bridge, options);
   if (!bridge.enabled) return { enabled: false, running: false };
-  const filePath = writeToml(bridge, tomlPath(options), options.store);
-  const command = executable(bridge, options);
+  const environment = options.env || process.env;
+  const filePath = writeToml(
+    bridge,
+    tomlPath(options),
+    options.store,
+    environment,
+  );
+  const command = executable(bridge, { ...options, env: environment });
   assertExecutable(command);
   const result = await nativeProcess.start(
     runtimeDir(options),
     "reduct-bridge",
     command,
     options.args || [filePath],
-    { ...process.env, ...buildEnvironment(bridge) },
+    { ...process.env, ...buildEnvironment(bridge, environment) },
   );
   const verifyMs = options.verifyMs ?? 1000;
   if (verifyMs > 0) {

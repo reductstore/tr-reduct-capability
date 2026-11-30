@@ -7,13 +7,7 @@ import {
   ComponentLog,
   StatusBadge,
 } from "./ui";
-import {
-  VARIANTS,
-  PRESETS,
-  presetForVariant,
-  renderPreset,
-  isPresetToml,
-} from "./presets";
+import { PRESETS, renderPreset, isPresetToml } from "./presets";
 
 function cardProps(dirty) {
   return {
@@ -221,7 +215,7 @@ export function ReplicationSection({ cfg, setCfg, dev, remote }) {
             </Field>
             <Field label="Dest host">
               <Form.Control
-                placeholder="https://play.reduct.store"
+                placeholder="https://<central-reductstore>"
                 value={r.dstHost || ""}
                 onChange={(e) => setRep(i, "dstHost", e.target.value)}
               />
@@ -292,30 +286,25 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
       env.map((e, j) => (j === i ? { ...e, [k]: v } : e)),
     );
 
-  // Switching variant also swaps the preset, and re-renders the TOML only when
-  // the operator has not hand-edited it.
-  const changeVariant = (variant) => {
-    const preset = presetForVariant(variant);
-    const unedited = isPresetToml(bridge.toml, cfg.store, bridge.variant);
+  const changePreset = (preset) => {
+    const unedited = isPresetToml(bridge.toml, cfg.store);
     let env = bridge.env || [];
-    const isRos2 = variant.startsWith("ros2");
-    if (isRos2 && !env.some((e) => e.key === "ROS_DOMAIN_ID")) {
+    if (preset === "ros" && !env.some((e) => e.key === "ROS_DOMAIN_ID")) {
       env = [...env, { key: "ROS_DOMAIN_ID", value: "0" }];
-    } else if (!isRos2) {
+    } else if (preset !== "ros") {
       env = env.filter((e) => e.key !== "ROS_DOMAIN_ID");
     }
     setCfg({
       ...cfg,
       bridge: {
         ...bridge,
-        variant,
         preset,
         env,
         toml: unedited ? "" : bridge.toml,
       },
     });
   };
-  const rendered = renderPreset(bridge.preset, cfg.store, bridge.variant);
+  const rendered = renderPreset(bridge.preset, cfg.store);
 
   return (
     <Card {...cardProps(dirty)}>
@@ -336,36 +325,19 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
       </SectionHead>
       {bridge.enabled && (
         <Card.Body>
-          <Field label="Variant">
+          <Field label="Input">
             <Form.Select
               style={{ maxWidth: "240px" }}
-              value={bridge.variant}
-              onChange={(e) => changeVariant(e.target.value)}
+              value={bridge.preset}
+              onChange={(e) => changePreset(e.target.value)}
             >
-              {VARIANTS.map((v) => (
-                <option key={v.value} value={v.value}>
-                  {v.label}
+              {PRESETS.map((preset) => (
+                <option key={preset.value} value={preset.value}>
+                  {preset.label}
                 </option>
               ))}
             </Form.Select>
           </Field>
-          {bridge.variant === "iot" && (
-            <Field label="Protocol">
-              <Form.Select
-                style={{ maxWidth: "240px" }}
-                value={bridge.preset}
-                onChange={(e) => setBridge("preset", e.target.value)}
-              >
-                {PRESETS.filter((p) =>
-                  ["mqtt", "http", "shell"].includes(p.value),
-                ).map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </Form.Select>
-            </Field>
-          )}
 
           <EnvEditor
             env={env}
@@ -377,9 +349,7 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
                 env.filter((_, j) => j !== i),
               )
             }
-            placeholder={
-              bridge.variant.startsWith("ros2") ? "ROS_DOMAIN_ID" : "RUST_LOG"
-            }
+            placeholder={bridge.preset === "ros" ? "ROS_DOMAIN_ID" : "RUST_LOG"}
           />
 
           <div className="fw-semibold mt-3 mb-2">config.toml</div>
@@ -391,7 +361,11 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
                 e.target.value === rendered ? "" : e.target.value,
               )
             }
-            placeholder={`# empty → uses the ${bridge.preset} preset`}
+            placeholder={
+              bridge.preset === "ros"
+                ? "# empty → detects the sourced ROS distribution"
+                : `# empty → uses the ${bridge.preset} preset`
+            }
             minRows={3}
           />
 

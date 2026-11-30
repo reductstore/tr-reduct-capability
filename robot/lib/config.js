@@ -32,12 +32,14 @@ const BILLING_TOKEN_PATH =
 const API_TOKEN_PATH =
   process.env.API_TOKEN_PATH || path.join(STATE_DIR, "api-token");
 
-function bridgeVariantForReleases(releases) {
-  const r = String(releases || "").toLowerCase();
-  if (r.includes("humble")) return "ros2-humble";
-  if (r.includes("jazzy")) return "ros2-jazzy";
-  if (/noetic|melodic/.test(r)) return "ros1";
-  return "ros2-jazzy";
+const ROS1_DISTROS = new Set(["kinetic", "melodic", "noetic"]);
+const ROS2_DISTROS = new Set(["humble", "jazzy", "lyrical"]);
+
+function rosVariant(env = process.env) {
+  const distro = String(env.ROS_DISTRO || "").toLowerCase();
+  if (env.ROS_VERSION === "1" || ROS1_DISTROS.has(distro)) return "ros1";
+  if (ROS2_DISTROS.has(distro)) return `ros2-${distro}`;
+  return null;
 }
 
 function readOrCreateApiToken(tokenPath = API_TOKEN_PATH) {
@@ -54,10 +56,9 @@ function readOrCreateApiToken(tokenPath = API_TOKEN_PATH) {
   return token;
 }
 
-function defaults() {
-  const variant = bridgeVariantForReleases(process.env.TR_ROS_RELEASES);
-  const isRos = Boolean(String(process.env.TR_ROS_RELEASES || "").trim());
-  const isRos2 = variant.startsWith("ros2");
+function defaults(env = process.env) {
+  const variant = rosVariant(env);
+  const isRos2 = variant?.startsWith("ros2");
   return {
     autoStart: true,
     store: {
@@ -69,9 +70,8 @@ function defaults() {
       env: [],
     },
     bridge: {
-      enabled: isRos,
-      variant,
-      preset: isRos2 ? "ros2" : "ros1",
+      enabled: Boolean(variant),
+      preset: "ros",
       env: isRos2 ? [{ key: "ROS_DOMAIN_ID", value: "0" }] : [],
       toml: "",
     },
@@ -98,6 +98,18 @@ function deepMerge(target, source) {
   return output;
 }
 
+function normalizeConfig(config) {
+  if (!config.bridge?.variant) return config;
+  const { variant, ...bridge } = config.bridge;
+  return {
+    ...config,
+    bridge: {
+      ...bridge,
+      preset: variant === "iot" ? bridge.preset || "mqtt" : "ros",
+    },
+  };
+}
+
 function readFile(filePath) {
   try {
     return JSON.parse(fs.readFileSync(filePath, "utf8"));
@@ -107,11 +119,11 @@ function readFile(filePath) {
 }
 
 function loadConfig(filePath = CONFIG_PATH) {
-  return deepMerge(defaults(), readFile(filePath));
+  return normalizeConfig(deepMerge(defaults(), readFile(filePath)));
 }
 
 function saveConfig(current, patch, filePath = CONFIG_PATH) {
-  const next = deepMerge(current, patch || {});
+  const next = normalizeConfig(deepMerge(current, patch || {}));
   const directory = path.dirname(filePath);
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   fs.chmodSync(directory, 0o700);
@@ -136,9 +148,10 @@ module.exports = {
   readOrCreateApiToken,
   capabilityHome,
   stateDir,
-  bridgeVariantForReleases,
+  rosVariant,
   defaults,
   deepMerge,
+  normalizeConfig,
   loadConfig,
   saveConfig,
 };

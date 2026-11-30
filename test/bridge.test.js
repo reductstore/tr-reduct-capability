@@ -7,29 +7,35 @@ const path = require("node:path");
 const bridge = require("../robot/lib/bridge");
 const { defaults } = require("../robot/lib/config");
 
-test("selects native executables for every supported bridge variant", () => {
+test("selects native executables from the sourced ROS environment", () => {
   assert.equal(
-    bridge.binaryName({ variant: "ros2-jazzy" }),
-    "reduct-bridge-ros2-jazzy",
+    bridge.binaryName({ preset: "ros" }, { ROS_DISTRO: "lyrical" }),
+    "reduct-bridge-ros2-lyrical",
   );
   assert.equal(
-    bridge.binaryName({ variant: "ros2-humble" }),
+    bridge.binaryName({ preset: "ros" }, { ROS_DISTRO: "humble" }),
     "reduct-bridge-ros2-humble",
   );
-  assert.equal(bridge.binaryName({ variant: "ros1" }), "reduct-bridge-ros1");
-  assert.equal(bridge.binaryName({ variant: "iot" }), "reduct-bridge-iot");
+  assert.equal(
+    bridge.binaryName({ preset: "ros" }, { ROS_DISTRO: "noetic" }),
+    "reduct-bridge-ros1",
+  );
+  assert.equal(bridge.binaryName({ preset: "mqtt" }), "reduct-bridge-iot");
 });
 
-test("buildEnvironment keeps ROS settings out of IoT processes", () => {
-  const ros = bridge.buildEnvironment({
-    variant: "ros2-jazzy",
-    env: [{ key: "ROS_DOMAIN_ID", value: "5" }],
-  });
+test("buildEnvironment preserves sourced ROS settings for ROS processes", () => {
+  const ros = bridge.buildEnvironment(
+    {
+      preset: "ros",
+      env: [{ key: "ROS_DOMAIN_ID", value: "5" }],
+    },
+    { ROS_DISTRO: "lyrical", ROS_VERSION: "2" },
+  );
   assert.equal(ros.ROS_DOMAIN_ID, "5");
   assert.equal(ros.HOME, "/tmp");
   assert.equal(ros.FASTDDS_BUILTIN_TRANSPORTS, "UDPv4");
 
-  const iot = bridge.buildEnvironment({ variant: "iot", env: [] });
+  const iot = bridge.buildEnvironment({ preset: "mqtt", env: [] });
   assert.equal(iot.ROS_DOMAIN_ID, undefined);
   assert.equal(iot.HOME, undefined);
   assert.equal(iot.FASTDDS_BUILTIN_TRANSPORTS, undefined);
@@ -66,6 +72,18 @@ test("renders the MQTT preset with the current local store settings", () => {
   assert.match(toml, /\[inputs.mqtt.main\]/);
 });
 
+test("renders the ROS preset for the sourced Lyrical distribution", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tr-bridge-preset-"));
+  const file = path.join(dir, "bridge.toml");
+  bridge.writeToml(
+    { preset: "ros", toml: "" },
+    file,
+    { httpPort: 8383, apiToken: "token", bucket: { name: "robot-data" } },
+    { ROS_DISTRO: "lyrical", ROS_VERSION: "2" },
+  );
+  assert.match(fs.readFileSync(file, "utf8"), /\/opt\/ros\/lyrical/);
+});
+
 test("disabled bridges remain stopped", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tr-bridge-disabled-"));
   const config = {
@@ -86,6 +104,7 @@ test("starts, reports, and stops a detached native bridge process", async () => 
   const config = {
     ...defaults().bridge,
     enabled: true,
+    preset: "mqtt",
   };
   const processOptions = {
     runtimeDir: dir,
@@ -105,6 +124,7 @@ test("start rejects when ReductBridge exits during startup", async () => {
   const config = {
     ...defaults().bridge,
     enabled: true,
+    preset: "mqtt",
   };
   const processOptions = {
     runtimeDir: dir,
