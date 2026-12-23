@@ -39,12 +39,9 @@ reached; FIFO quotas remove the oldest records first.
 > cloud offering. See [reduct.store](https://www.reduct.store/) for deployment
 > options.
 
-Replication is a **push** process. Each robot sends new records to the
-destination store. Because the robot initiates the connection, replication can
-work when the robot is not directly reachable from the destination, provided
-the robot has outbound access and the relevant firewall rules allow the
-connection. One central store can receive data from many robots and provide a
-fleet-wide history.
+Replication is a **push** process over HTTP. Each robot sends new records to
+the destination store. One central store can receive data from many robots and
+provide a fleet-wide history.
 
 For each replication task, configure:
 
