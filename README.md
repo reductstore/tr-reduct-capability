@@ -17,10 +17,13 @@ The capability installs and manages two processes on every robot:
 
 - **ReductBridge** collects data from ROS 1, ROS 2, MQTT, HTTP endpoints, shell
   commands, and host metrics.
-- **ReductStore Pro** stores timestamped records locally in a quota-controlled
-  bucket. The local store is the buffer: recording continues when the robot
-  loses connectivity, and replication resumes from the local backlog after the
-  connection returns.
+- **ReductStore Pro** runs locally on the robot and persists timestamped records
+  from ReductBridge to disk. Its configured quota bounds disk usage; with a FIFO
+  quota, the oldest records are removed when the quota is reached.
+
+When a central destination is configured, the local ReductStore replicates new
+records to it. If the connection is unavailable, records remain in the local
+store and replication can catch up after connectivity returns.
 
 ReductStore is time-series object storage for multi-model data. A record can be
 a ROS message, JSON, CSV, Parquet, image, point cloud, video, log, or another
@@ -37,9 +40,11 @@ reached; FIFO quotas remove the oldest records first.
 > options.
 
 Replication is a **push** process. Each robot sends new records to the
-destination store. The destination does not need to reach into the robots, so
-robots can sit behind NAT or a firewall. One central store can receive data
-from many robots and provide a fleet-wide history.
+destination store. Because the robot initiates the connection, replication can
+work when the robot is not directly reachable from the destination, provided
+the robot has outbound access and the relevant firewall rules allow the
+connection. One central store can receive data from many robots and provide a
+fleet-wide history.
 
 For each replication task, configure:
 
@@ -87,23 +92,11 @@ installation. Pro includes extensions that are useful for recorded ROS data:
 These extensions can be used against a robot's local store or the central store
 when the central deployment also includes ReductStore Pro.
 
-## ROS detection
-
-ReductBridge reads `ROS_DISTRO` and `ROS_VERSION` from the ROS environment
-sourced by Transitive's launcher. The ROS version is not a capability setting.
-The capability selects the ROS 1 binary or the matching ROS 2 binary for
-Humble, Jazzy, or Lyrical. Change the sourced ROS release in the device
-configuration if an override is needed.
-
 ## Requirements
 
 - A valid Transitive billing token. The platform issues it automatically for
   paid subscriptions.
-- Linux x64 or arm64 with glibc 2.39+ (Ubuntu 24.04+). ROS 2 Lyrical is
-  currently available on x64.
-
-Binaries download during installation. Pinned versions: ReductStore Pro
-`v1.21.5-0`, ReductBridge `v0.5.7`.
+- Linux x64 or arm64 with glibc 2.39+ (Ubuntu 24.04+).
 
 ## Uninstall
 
