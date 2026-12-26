@@ -7,7 +7,7 @@ import {
   ComponentLog,
   StatusBadge,
 } from "./ui";
-import { PRESETS, ROS_DISTROS, renderPreset, isPresetToml } from "./presets";
+import { INPUTS, renderPreset, isPresetToml } from "./presets";
 
 function cardProps(dirty) {
   return {
@@ -281,31 +281,38 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
   const setBridge = (k, v) => setCfg({ ...cfg, bridge: { ...bridge, [k]: v } });
   const env = bridge.env || [];
   const detectedDistro = dev.bridge?.detectedDistro;
+  const inputValue =
+    bridge.preset === "ros"
+      ? `ros:${bridge.rosDistro === "auto" ? detectedDistro || "auto" : bridge.rosDistro || "auto"}`
+      : bridge.preset;
   const setEnv = (i, k, v) =>
     setBridge(
       "env",
       env.map((e, j) => (j === i ? { ...e, [k]: v } : e)),
     );
 
-  const changePreset = (preset) => {
+  const changePreset = (preset, rosDistro = bridge.rosDistro) => {
     const unedited = isPresetToml(bridge.toml, cfg.store);
-    let env = bridge.env || [];
-    if (preset === "ros" && !env.some((e) => e.key === "ROS_DOMAIN_ID")) {
-      env = [...env, { key: "ROS_DOMAIN_ID", value: "0" }];
+    let nextEnv = bridge.env || [];
+    if (preset === "ros" && !nextEnv.some((e) => e.key === "ROS_DOMAIN_ID")) {
+      nextEnv = [...nextEnv, { key: "ROS_DOMAIN_ID", value: "0" }];
     } else if (preset !== "ros") {
-      env = env.filter((e) => e.key !== "ROS_DOMAIN_ID");
+      nextEnv = nextEnv.filter((e) => e.key !== "ROS_DOMAIN_ID");
     }
     setCfg({
       ...cfg,
       bridge: {
         ...bridge,
         preset,
-        rosDistro:
-          preset === "ros" ? bridge.rosDistro || "auto" : bridge.rosDistro,
-        env,
+        rosDistro: preset === "ros" ? rosDistro || "auto" : bridge.rosDistro,
+        env: nextEnv,
         toml: unedited ? "" : bridge.toml,
       },
     });
+  };
+  const changeInput = (input) => {
+    const [preset, rosDistro] = input.split(":");
+    changePreset(preset, rosDistro);
   };
   const rendered = renderPreset(bridge.preset, cfg.store);
 
@@ -331,33 +338,16 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
           <Field label="Input">
             <Form.Select
               style={{ maxWidth: "240px" }}
-              value={bridge.preset}
-              onChange={(e) => changePreset(e.target.value)}
+              value={inputValue}
+              onChange={(e) => changeInput(e.target.value)}
             >
-              {PRESETS.map((preset) => (
-                <option key={preset.value} value={preset.value}>
-                  {preset.label}
+              {INPUTS.map((input) => (
+                <option key={input.value} value={input.value}>
+                  {input.label}
                 </option>
               ))}
             </Form.Select>
           </Field>
-          {bridge.preset === "ros" && (
-            <Field label="ROS distribution">
-              <Form.Select
-                style={{ maxWidth: "300px" }}
-                value={bridge.rosDistro || "auto"}
-                onChange={(e) => setBridge("rosDistro", e.target.value)}
-              >
-                {ROS_DISTROS.map((distro) => (
-                  <option key={distro.value} value={distro.value}>
-                    {distro.value === "auto" && detectedDistro
-                      ? `${distro.label} (detected: ${detectedDistro})`
-                      : distro.label}
-                  </option>
-                ))}
-              </Form.Select>
-            </Field>
-          )}
 
           <EnvEditor
             env={env}
@@ -383,8 +373,8 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
             }
             placeholder={
               bridge.preset === "ros"
-                ? "# empty → uses the selected ROS distribution or sourced environment"
-                : `# empty → uses the ${bridge.preset} preset`
+                ? "# empty -> uses selected ROS input"
+                : `# empty -> uses the ${bridge.preset} preset`
             }
             minRows={3}
           />

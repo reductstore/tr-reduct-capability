@@ -9,13 +9,13 @@ prefix = "bridge/"
 `;
 
 export const ROS_DISTROS = [
-  { value: "auto", label: "Automatic (sourced ROS environment)" },
-  { value: "kinetic", label: "ROS 1 - Kinetic" },
-  { value: "melodic", label: "ROS 1 - Melodic" },
-  { value: "noetic", label: "ROS 1 - Noetic" },
-  { value: "humble", label: "ROS 2 - Humble" },
-  { value: "jazzy", label: "ROS 2 - Jazzy" },
-  { value: "lyrical", label: "ROS 2 - Lyrical" },
+  { value: "auto", label: "ROS (automatic)" },
+  { value: "kinetic", label: "ROS 1 Kinetic" },
+  { value: "melodic", label: "ROS 1 Melodic" },
+  { value: "noetic", label: "ROS 1 Noetic" },
+  { value: "humble", label: "ROS 2 Humble" },
+  { value: "jazzy", label: "ROS 2 Jazzy" },
+  { value: "lyrical", label: "ROS 2 Lyrical" },
 ];
 
 export const PRESETS = [
@@ -74,6 +74,17 @@ remote = "local"
 inputs = ["uptime"]
 `,
   },
+];
+
+export const INPUTS = [
+  ...ROS_DISTROS.map((distro) => ({
+    value: `ros:${distro.value}`,
+    label: distro.label,
+  })),
+  ...PRESETS.filter((preset) => preset.value !== "ros").map((preset) => ({
+    value: preset.value,
+    label: preset.label,
+  })),
 ];
 
 export const renderPreset = (preset, store) => {

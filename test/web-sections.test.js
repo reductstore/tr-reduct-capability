@@ -125,7 +125,7 @@ test("hides Bridge configuration while the Bridge is switched off", () => {
   assert.doesNotMatch(markup, /config\.toml/);
 });
 
-test("shows automatic ROS detection with explicit distro overrides", () => {
+test("shows the detected ROS distro as the selected input", () => {
   const { BridgeSection } = loadSections();
   const markup = renderToStaticMarkup(
     React.createElement(BridgeSection, {
@@ -144,12 +144,10 @@ test("shows automatic ROS detection with explicit distro overrides", () => {
     }),
   );
 
-  assert.match(markup, /ROS distribution/);
-  assert.match(
-    markup,
-    /Automatic \(sourced ROS environment\) \(detected: jazzy\)/,
-  );
-  assert.match(markup, /ROS 2 - Lyrical/);
+  assert.match(markup, /value="ros:jazzy" selected="">ROS 2 Jazzy/);
+  assert.match(markup, /ROS 2 Lyrical/);
+  assert.doesNotMatch(markup, /ROS distribution/);
+  assert.doesNotMatch(markup, /sourced ROS environment/);
 });
 
 test("the apply button only looks actionable when it is", () => {
