@@ -125,6 +125,33 @@ test("hides Bridge configuration while the Bridge is switched off", () => {
   assert.doesNotMatch(markup, /config\.toml/);
 });
 
+test("shows automatic ROS detection with explicit distro overrides", () => {
+  const { BridgeSection } = loadSections();
+  const markup = renderToStaticMarkup(
+    React.createElement(BridgeSection, {
+      cfg: {
+        ...config,
+        bridge: {
+          ...config.bridge,
+          enabled: true,
+          preset: "ros",
+          rosDistro: "auto",
+        },
+      },
+      setCfg() {},
+      dirty: false,
+      dev: { store: {}, bridge: { detectedDistro: "jazzy" } },
+    }),
+  );
+
+  assert.match(markup, /ROS distribution/);
+  assert.match(
+    markup,
+    /Automatic \(sourced ROS environment\) \(detected: jazzy\)/,
+  );
+  assert.match(markup, /ROS 2 - Lyrical/);
+});
+
 test("the apply button only looks actionable when it is", () => {
   const { ControlBar } = loadSections();
   const render = (props) =>

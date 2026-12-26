@@ -8,10 +8,20 @@ bucket = ${quoted(store?.bucket?.name ?? "robot-data")}
 prefix = "bridge/"
 `;
 
+export const ROS_DISTROS = [
+  { value: "auto", label: "Automatic (sourced ROS environment)" },
+  { value: "kinetic", label: "ROS 1 - Kinetic" },
+  { value: "melodic", label: "ROS 1 - Melodic" },
+  { value: "noetic", label: "ROS 1 - Noetic" },
+  { value: "humble", label: "ROS 2 - Humble" },
+  { value: "jazzy", label: "ROS 2 - Jazzy" },
+  { value: "lyrical", label: "ROS 2 - Lyrical" },
+];
+
 export const PRESETS = [
   {
     value: "ros",
-    label: "ROS (automatically detected)",
+    label: "ROS",
     build: () => "",
   },
   {

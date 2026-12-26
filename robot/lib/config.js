@@ -35,11 +35,27 @@ const API_TOKEN_PATH =
 const ROS1_DISTROS = new Set(["kinetic", "melodic", "noetic"]);
 const ROS2_DISTROS = new Set(["humble", "jazzy", "lyrical"]);
 
-function rosVariant(env = process.env) {
+function detectedRosDistro(env = process.env) {
   const distro = String(env.ROS_DISTRO || "").toLowerCase();
+  return ROS1_DISTROS.has(distro) || ROS2_DISTROS.has(distro) ? distro : null;
+}
+
+function rosVariant(env = process.env) {
+  const distro = detectedRosDistro(env);
   if (env.ROS_VERSION === "1" || ROS1_DISTROS.has(distro)) return "ros1";
   if (ROS2_DISTROS.has(distro)) return `ros2-${distro}`;
   return null;
+}
+
+function rosVariantFor(bridge, env = process.env) {
+  const override = String(bridge?.rosDistro || "auto").toLowerCase();
+  if (override !== "auto") {
+    return rosVariant({
+      ROS_DISTRO: override,
+      ROS_VERSION: ROS1_DISTROS.has(override) ? "1" : "2",
+    });
+  }
+  return rosVariant(env);
 }
 
 function readOrCreateApiToken(tokenPath = API_TOKEN_PATH) {
@@ -72,6 +88,7 @@ function defaults(env = process.env) {
     bridge: {
       enabled: Boolean(variant),
       preset: "ros",
+      rosDistro: "auto",
       env: isRos2 ? [{ key: "ROS_DOMAIN_ID", value: "0" }] : [],
       toml: "",
     },
@@ -99,13 +116,27 @@ function deepMerge(target, source) {
 }
 
 function normalizeConfig(config) {
-  if (!config.bridge?.variant) return config;
-  const { variant, ...bridge } = config.bridge;
+  const bridge = config.bridge || {};
+  if (!bridge.variant && bridge.rosDistro) return config;
+  if (!bridge.variant) {
+    return {
+      ...config,
+      bridge: {
+        ...bridge,
+        rosDistro: "auto",
+      },
+    };
+  }
+  const { variant, ...rest } = bridge;
+  const rosDistro = variant?.startsWith("ros2-")
+    ? variant.slice("ros2-".length)
+    : "auto";
   return {
     ...config,
     bridge: {
-      ...bridge,
-      preset: variant === "iot" ? bridge.preset || "mqtt" : "ros",
+      ...rest,
+      preset: variant === "iot" ? rest.preset || "mqtt" : "ros",
+      rosDistro,
     },
   };
 }
@@ -148,7 +179,9 @@ module.exports = {
   readOrCreateApiToken,
   capabilityHome,
   stateDir,
+  detectedRosDistro,
   rosVariant,
+  rosVariantFor,
   defaults,
   deepMerge,
   normalizeConfig,

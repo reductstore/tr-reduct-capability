@@ -7,7 +7,7 @@ import {
   ComponentLog,
   StatusBadge,
 } from "./ui";
-import { PRESETS, renderPreset, isPresetToml } from "./presets";
+import { PRESETS, ROS_DISTROS, renderPreset, isPresetToml } from "./presets";
 
 function cardProps(dirty) {
   return {
@@ -280,6 +280,7 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
   const bridge = cfg.bridge;
   const setBridge = (k, v) => setCfg({ ...cfg, bridge: { ...bridge, [k]: v } });
   const env = bridge.env || [];
+  const detectedDistro = dev.bridge?.detectedDistro;
   const setEnv = (i, k, v) =>
     setBridge(
       "env",
@@ -299,6 +300,8 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
       bridge: {
         ...bridge,
         preset,
+        rosDistro:
+          preset === "ros" ? bridge.rosDistro || "auto" : bridge.rosDistro,
         env,
         toml: unedited ? "" : bridge.toml,
       },
@@ -338,6 +341,23 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
               ))}
             </Form.Select>
           </Field>
+          {bridge.preset === "ros" && (
+            <Field label="ROS distribution">
+              <Form.Select
+                style={{ maxWidth: "300px" }}
+                value={bridge.rosDistro || "auto"}
+                onChange={(e) => setBridge("rosDistro", e.target.value)}
+              >
+                {ROS_DISTROS.map((distro) => (
+                  <option key={distro.value} value={distro.value}>
+                    {distro.value === "auto" && detectedDistro
+                      ? `${distro.label} (detected: ${detectedDistro})`
+                      : distro.label}
+                  </option>
+                ))}
+              </Form.Select>
+            </Field>
+          )}
 
           <EnvEditor
             env={env}
@@ -363,7 +383,7 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
             }
             placeholder={
               bridge.preset === "ros"
-                ? "# empty → detects the sourced ROS distribution"
+                ? "# empty → uses the selected ROS distribution or sourced environment"
                 : `# empty → uses the ${bridge.preset} preset`
             }
             minRows={3}

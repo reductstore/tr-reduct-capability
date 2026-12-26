@@ -1,6 +1,11 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const { BRIDGE_TOML_PATH, RUNTIME_DIR, rosVariant } = require("./config");
+const {
+  BRIDGE_TOML_PATH,
+  RUNTIME_DIR,
+  detectedRosDistro,
+  rosVariantFor,
+} = require("./config");
 const nativeProcess = require("./process");
 const { renderPreset } = require("./presets");
 
@@ -14,10 +19,10 @@ const BRIDGE_BINARIES = {
 
 function variantFor(bridge, env = process.env) {
   if (bridge.preset !== "ros") return "iot";
-  const variant = rosVariant(env);
+  const variant = rosVariantFor(bridge, env);
   if (variant) return variant;
   throw new Error(
-    `Unsupported ROS distribution: ${env.ROS_DISTRO || "not detected"}`,
+    `Unsupported ROS distribution: ${bridge.rosDistro || env.ROS_DISTRO || "not detected"}`,
   );
 }
 
@@ -71,6 +76,11 @@ function buildEnvironment(bridge, env = process.env) {
   if (variant.startsWith("ros2-")) {
     runtimeEnv.FASTDDS_BUILTIN_TRANSPORTS = "UDPv4";
   }
+  const override = String(bridge.rosDistro || "auto").toLowerCase();
+  if (override !== "auto") {
+    runtimeEnv.ROS_DISTRO = override;
+    runtimeEnv.ROS_VERSION = variant === "ros1" ? "1" : "2";
+  }
   for (const variable of bridge.env || []) {
     if (variable?.key) runtimeEnv[variable.key] = variable.value ?? "";
   }
@@ -87,11 +97,14 @@ function assertExecutable(file) {
   }
 }
 
-async function status(bridge, options) {
+async function status(bridge, options = {}) {
   const state = nativeProcess.status(runtimeDir(options), "reduct-bridge");
-  return { enabled: !!bridge.enabled, ...state };
+  return {
+    enabled: !!bridge.enabled,
+    detectedDistro: detectedRosDistro(options.env || process.env),
+    ...state,
+  };
 }
-
 async function stop(bridge, options) {
   return nativeProcess.stop(runtimeDir(options), "reduct-bridge", options);
 }

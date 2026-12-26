@@ -14,8 +14,6 @@ export const validateConfig = (c) => {
   if (!isSet(s.dataPath)) issues.push("Store: data path is required");
   if (!isSet(s.apiToken)) issues.push("Store: API token is required");
   if (!isSet(s.bucket?.name)) issues.push("Store: bucket name is required");
-  if (c.bridge?.enabled && !isSet(c.bridge.variant))
-    issues.push("Bridge: variant is required when enabled");
   const reps = s.replications || [];
   reps.forEach((r, i) => {
     const who = isSet(r.name) ? `"${r.name}"` : `#${i + 1}`;

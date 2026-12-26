@@ -23,6 +23,22 @@ test("selects native executables from the sourced ROS environment", () => {
   assert.equal(bridge.binaryName({ preset: "mqtt" }), "reduct-bridge-iot");
 });
 
+test("explicit ROS distro selection overrides the sourced environment", () => {
+  assert.equal(
+    bridge.binaryName(
+      { preset: "ros", rosDistro: "jazzy" },
+      { ROS_DISTRO: "humble", ROS_VERSION: "2" },
+    ),
+    "reduct-bridge-ros2-jazzy",
+  );
+  const env = bridge.buildEnvironment(
+    { preset: "ros", rosDistro: "noetic", env: [] },
+    {},
+  );
+  assert.equal(env.ROS_DISTRO, "noetic");
+  assert.equal(env.ROS_VERSION, "1");
+});
+
 test("buildEnvironment preserves sourced ROS settings for ROS processes", () => {
   const ros = bridge.buildEnvironment(
     {

@@ -14,6 +14,7 @@ const {
   deepMerge,
   loadConfig,
   readOrCreateApiToken,
+  rosVariantFor,
   saveConfig,
 } = require("../robot/lib/config");
 
@@ -25,6 +26,7 @@ test("defaults leave ReductBridge disabled when ROS is not detected", () => {
   assert.equal(config.store.bucket.quotaType, "FIFO");
   assert.equal(config.store.bucket.quotaSize, "1GB");
   assert.equal(config.bridge.variant, undefined);
+  assert.equal(config.bridge.rosDistro, "auto");
   assert.equal(config.bridge.preset, "ros");
   assert.equal(config.bridge.toml, "");
   assert.equal(config.bridge.enabled, false);
@@ -50,7 +52,13 @@ test("defaults detect the sourced ROS environment without storing a distro", () 
   const config = defaults({ ROS_DISTRO: "lyrical", ROS_VERSION: "2" });
   assert.equal(config.bridge.enabled, true);
   assert.equal(config.bridge.preset, "ros");
+  assert.equal(config.bridge.rosDistro, "auto");
   assert.equal(config.bridge.variant, undefined);
+});
+
+test("an explicit ROS distro overrides the sourced environment", () => {
+  assert.equal(rosVariantFor({ rosDistro: "jazzy" }, {}), "ros2-jazzy");
+  assert.equal(rosVariantFor({ rosDistro: "noetic" }, {}), "ros1");
 });
 
 test("default configuration is below the capability state directory", () => {
@@ -102,7 +110,7 @@ test("deepMerge merges managed nested configuration without dropping siblings", 
   assert.equal(merged.store.bucket.name, "robot-data");
 });
 
-test("loadConfig migrates a stored bridge variant to automatic ROS detection", () => {
+test("loadConfig migrates a stored bridge variant to an explicit ROS distro", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tr-cfg-"));
   const file = path.join(dir, "config.json");
   fs.writeFileSync(
@@ -113,6 +121,7 @@ test("loadConfig migrates a stored bridge variant to automatic ROS detection", (
   const loaded = loadConfig(file);
   assert.equal(loaded.bridge.enabled, true);
   assert.equal(loaded.bridge.preset, "ros");
+  assert.equal(loaded.bridge.rosDistro, "jazzy");
   assert.equal(loaded.bridge.variant, undefined);
   assert.equal(loaded.store.httpPort, defaults().store.httpPort);
 });
