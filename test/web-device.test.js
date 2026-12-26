@@ -264,6 +264,29 @@ test("an incomplete replication task blocks Apply and says why", () => {
   act(() => root.unmount());
 });
 
+test("replication points to the operator's central ReductStore", () => {
+  const { root } = mountDevice();
+  act(() =>
+    root.root
+      .findAll(
+        (node) =>
+          node.type === "button" && node.children[0] === "Add replication task",
+      )[0]
+      .props.onClick(),
+  );
+
+  assert.equal(
+    root.root.findAll(
+      (node) =>
+        node.type === "input" &&
+        node.props.placeholder === "https://<central-reductstore>",
+    ).length,
+    1,
+  );
+
+  act(() => root.unmount());
+});
+
 test("completing the task re-enables Apply", () => {
   const { root, sent } = mountDevice();
 

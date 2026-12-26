@@ -1,13 +1,3 @@
-// Keep the templates identical to robot/lib/presets.js so that a TOML generated
-// here matches what the robot renders when bridge.toml is left empty.
-
-export const VARIANTS = [
-  { value: "ros2-jazzy", label: "ROS 2 (Jazzy)" },
-  { value: "ros2-humble", label: "ROS 2 (Humble)" },
-  { value: "ros1", label: "ROS 1" },
-  { value: "iot", label: "IoT" },
-];
-
 const quoted = (value) => JSON.stringify(String(value));
 
 const remoteHeader = (store) =>
@@ -17,20 +7,14 @@ token_api = ${quoted(store?.apiToken ?? "transitive-local-token")}
 bucket = ${quoted(store?.bucket?.name ?? "robot-data")}
 prefix = "bridge/"
 `;
+const ROS1_DISTROS = new Set(["kinetic", "melodic", "noetic"]);
 
-const ros2Distro = (variant) =>
-  variant === "ros2-humble" ? "humble" : "jazzy";
-
-export const PRESETS = [
-  {
-    value: "ros2",
-    label: "ROS 2",
-    build: (store, variant) => `${remoteHeader(store)}
+const ros2Preset = (store, distro) => `${remoteHeader(store)}
 [inputs.ros2.ros2_local]
 node_name = "reduct_bridge"
 queue_size = 128
 domain_id = 0
-schema_paths = ["/opt/ros/${ros2Distro(variant)}"]
+schema_paths = ["/opt/ros/${distro}"]
 
 [[inputs.ros2.ros2_local.topics]]
 name = "/rosout"
@@ -38,12 +22,9 @@ name = "/rosout"
 [pipelines.ingest]
 remote = "local"
 inputs = ["ros2_local"]
-`,
-  },
-  {
-    value: "ros1",
-    label: "ROS 1",
-    build: (store) => `${remoteHeader(store)}
+`;
+
+const ros1Preset = (store) => `${remoteHeader(store)}
 [inputs.ros.ros_local]
 uri = "http://localhost:11311"
 node_name = "reduct_bridge"
@@ -55,7 +36,25 @@ name = "/rosout"
 [pipelines.ingest]
 remote = "local"
 inputs = ["ros_local"]
-`,
+`;
+
+const rosPreset = (store, distro) =>
+  ROS1_DISTROS.has(distro) ? ros1Preset(store) : ros2Preset(store, distro);
+
+export const ROS_DISTROS = [
+  { value: "kinetic", label: "ROS 1 Kinetic" },
+  { value: "melodic", label: "ROS 1 Melodic" },
+  { value: "noetic", label: "ROS 1 Noetic" },
+  { value: "humble", label: "ROS 2 Humble" },
+  { value: "jazzy", label: "ROS 2 Jazzy" },
+  { value: "lyrical", label: "ROS 2 Lyrical" },
+];
+
+export const PRESETS = [
+  {
+    value: "ros",
+    label: "ROS",
+    build: rosPreset,
   },
   {
     value: "mqtt",
@@ -109,15 +108,20 @@ inputs = ["uptime"]
   },
 ];
 
-export const presetForVariant = (variant) => {
-  if (/^ros2/.test(variant || "")) return "ros2";
-  if (variant === "ros1") return "ros1";
-  return "mqtt";
-};
+export const INPUTS = [
+  ...ROS_DISTROS.map((distro) => ({
+    value: `ros:${distro.value}`,
+    label: distro.label,
+  })),
+  ...PRESETS.filter((preset) => preset.value !== "ros").map((preset) => ({
+    value: preset.value,
+    label: preset.label,
+  })),
+];
 
-export const renderPreset = (preset, store, variant) => {
+export const renderPreset = (preset, store, rosDistro) => {
   const found = PRESETS.find((p) => p.value === preset);
-  return found ? found.build(store, variant) : "";
+  return found ? found.build(store, rosDistro) : "";
 };
 
 const stripDynamic = (toml) =>
@@ -127,10 +131,10 @@ const stripDynamic = (toml) =>
     .replace(/^bucket = ".*"$/gm, 'bucket = ""')
     .trim();
 
-export const isPresetToml = (toml, store, variant) => {
+export const isPresetToml = (toml, store, rosDistro) => {
   if (!toml?.trim()) return true;
   const stripped = stripDynamic(toml);
   return PRESETS.some(
-    (p) => stripDynamic(p.build(store, variant)) === stripped,
+    (p) => stripDynamic(p.build(store, rosDistro)) === stripped,
   );
 };
