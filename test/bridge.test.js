@@ -48,6 +48,16 @@ test("buildEnvironment preserves sourced ROS settings for ROS processes", () => 
     { ROS_DISTRO: "lyrical", ROS_VERSION: "2" },
   );
   assert.equal(ros.ROS_DOMAIN_ID, "5");
+  assert.equal(ros.RUST_LOG, "info");
+
+  const verbose = bridge.buildEnvironment(
+    {
+      preset: "ros",
+      env: [{ key: "RUST_LOG", value: "debug" }],
+    },
+    { ROS_DISTRO: "lyrical", ROS_VERSION: "2" },
+  );
+  assert.equal(verbose.RUST_LOG, "debug");
   assert.equal(ros.HOME, "/tmp");
   assert.equal(ros.FASTDDS_BUILTIN_TRANSPORTS, "UDPv4");
 

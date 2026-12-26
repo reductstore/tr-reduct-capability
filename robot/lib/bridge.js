@@ -81,6 +81,10 @@ function buildEnvironment(bridge, env = process.env) {
     runtimeEnv.ROS_DISTRO = override;
     runtimeEnv.ROS_VERSION = variant === "ros1" ? "1" : "2";
   }
+  const hasLogOverride = (bridge.env || []).some(
+    (variable) => variable?.key === "RUST_LOG",
+  );
+  if (!hasLogOverride) runtimeEnv.RUST_LOG = "info";
   for (const variable of bridge.env || []) {
     if (variable?.key) runtimeEnv[variable.key] = variable.value ?? "";
   }
