@@ -73,6 +73,7 @@ function readOrCreateApiToken(tokenPath = API_TOKEN_PATH) {
 }
 
 function defaults(env = process.env) {
+  const detectedDistro = detectedRosDistro(env);
   const variant = rosVariant(env);
   const isRos2 = variant?.startsWith("ros2");
   return {
@@ -88,7 +89,7 @@ function defaults(env = process.env) {
     bridge: {
       enabled: Boolean(variant),
       preset: "ros",
-      rosDistro: "auto",
+      rosDistro: detectedDistro || "",
       env: isRos2 ? [{ key: "ROS_DOMAIN_ID", value: "0" }] : [],
       toml: "",
     },
@@ -115,22 +116,26 @@ function deepMerge(target, source) {
   return output;
 }
 
-function normalizeConfig(config) {
+function normalizeConfig(config, env = process.env) {
   const bridge = config.bridge || {};
-  if (!bridge.variant && bridge.rosDistro) return config;
+  const detectedDistro = detectedRosDistro(env) || "";
   if (!bridge.variant) {
+    const rosDistro =
+      bridge.rosDistro && bridge.rosDistro !== "auto"
+        ? bridge.rosDistro
+        : detectedDistro;
     return {
       ...config,
       bridge: {
         ...bridge,
-        rosDistro: "auto",
+        rosDistro,
       },
     };
   }
   const { variant, ...rest } = bridge;
   const rosDistro = variant?.startsWith("ros2-")
     ? variant.slice("ros2-".length)
-    : "auto";
+    : detectedDistro;
   return {
     ...config,
     bridge: {

@@ -281,18 +281,20 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
   const setBridge = (k, v) => setCfg({ ...cfg, bridge: { ...bridge, [k]: v } });
   const env = bridge.env || [];
   const detectedDistro = dev.bridge?.detectedDistro;
+  const selectedRosDistro =
+    bridge.rosDistro && bridge.rosDistro !== "auto"
+      ? bridge.rosDistro
+      : detectedDistro;
   const inputValue =
-    bridge.preset === "ros"
-      ? `ros:${bridge.rosDistro === "auto" ? detectedDistro || "auto" : bridge.rosDistro || "auto"}`
-      : bridge.preset;
+    bridge.preset === "ros" ? `ros:${selectedRosDistro || ""}` : bridge.preset;
   const setEnv = (i, k, v) =>
     setBridge(
       "env",
       env.map((e, j) => (j === i ? { ...e, [k]: v } : e)),
     );
 
-  const changePreset = (preset, rosDistro = bridge.rosDistro) => {
-    const unedited = isPresetToml(bridge.toml, cfg.store);
+  const changePreset = (preset, rosDistro = selectedRosDistro) => {
+    const unedited = isPresetToml(bridge.toml, cfg.store, selectedRosDistro);
     let nextEnv = bridge.env || [];
     if (preset === "ros" && !nextEnv.some((e) => e.key === "ROS_DOMAIN_ID")) {
       nextEnv = [...nextEnv, { key: "ROS_DOMAIN_ID", value: "0" }];
@@ -304,7 +306,7 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
       bridge: {
         ...bridge,
         preset,
-        rosDistro: preset === "ros" ? rosDistro || "auto" : bridge.rosDistro,
+        rosDistro: preset === "ros" ? rosDistro || "" : bridge.rosDistro,
         env: nextEnv,
         toml: unedited ? "" : bridge.toml,
       },
@@ -314,7 +316,9 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
     const [preset, rosDistro] = input.split(":");
     changePreset(preset, rosDistro);
   };
-  const rendered = renderPreset(bridge.preset, cfg.store);
+  const rendered = selectedRosDistro
+    ? renderPreset(bridge.preset, cfg.store, selectedRosDistro)
+    : "";
 
   return (
     <Card {...cardProps(dirty)}>
@@ -341,6 +345,11 @@ export function BridgeSection({ cfg, setCfg, dirty, dev }) {
               value={inputValue}
               onChange={(e) => changeInput(e.target.value)}
             >
+              {!inputValue && (
+                <option value="" disabled>
+                  Select input
+                </option>
+              )}
               {INPUTS.map((input) => (
                 <option key={input.value} value={input.value}>
                   {input.label}

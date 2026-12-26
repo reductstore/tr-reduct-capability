@@ -7,9 +7,41 @@ token_api = ${quoted(store?.apiToken ?? "transitive-local-token")}
 bucket = ${quoted(store?.bucket?.name ?? "robot-data")}
 prefix = "bridge/"
 `;
+const ROS1_DISTROS = new Set(["kinetic", "melodic", "noetic"]);
+
+const ros2Preset = (store, distro) => `${remoteHeader(store)}
+[inputs.ros2.ros2_local]
+node_name = "reduct_bridge"
+queue_size = 128
+domain_id = 0
+schema_paths = ["/opt/ros/${distro}"]
+
+[[inputs.ros2.ros2_local.topics]]
+name = "/rosout"
+
+[pipelines.ingest]
+remote = "local"
+inputs = ["ros2_local"]
+`;
+
+const ros1Preset = (store) => `${remoteHeader(store)}
+[inputs.ros.ros_local]
+uri = "http://localhost:11311"
+node_name = "reduct_bridge"
+queue_size = 128
+
+[[inputs.ros.ros_local.topics]]
+name = "/rosout"
+
+[pipelines.ingest]
+remote = "local"
+inputs = ["ros_local"]
+`;
+
+const rosPreset = (store, distro) =>
+  ROS1_DISTROS.has(distro) ? ros1Preset(store) : ros2Preset(store, distro);
 
 export const ROS_DISTROS = [
-  { value: "auto", label: "ROS (automatic)" },
   { value: "kinetic", label: "ROS 1 Kinetic" },
   { value: "melodic", label: "ROS 1 Melodic" },
   { value: "noetic", label: "ROS 1 Noetic" },
@@ -22,7 +54,7 @@ export const PRESETS = [
   {
     value: "ros",
     label: "ROS",
-    build: () => "",
+    build: rosPreset,
   },
   {
     value: "mqtt",
@@ -87,9 +119,9 @@ export const INPUTS = [
   })),
 ];
 
-export const renderPreset = (preset, store) => {
+export const renderPreset = (preset, store, rosDistro) => {
   const found = PRESETS.find((p) => p.value === preset);
-  return found ? found.build(store) : "";
+  return found ? found.build(store, rosDistro) : "";
 };
 
 const stripDynamic = (toml) =>
@@ -99,8 +131,10 @@ const stripDynamic = (toml) =>
     .replace(/^bucket = ".*"$/gm, 'bucket = ""')
     .trim();
 
-export const isPresetToml = (toml, store) => {
+export const isPresetToml = (toml, store, rosDistro) => {
   if (!toml?.trim()) return true;
   const stripped = stripDynamic(toml);
-  return PRESETS.some((p) => stripDynamic(p.build(store)) === stripped);
+  return PRESETS.some(
+    (p) => stripDynamic(p.build(store, rosDistro)) === stripped,
+  );
 };

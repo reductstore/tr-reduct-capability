@@ -13,6 +13,7 @@ const {
   defaults,
   deepMerge,
   loadConfig,
+  normalizeConfig,
   readOrCreateApiToken,
   rosVariantFor,
   saveConfig,
@@ -26,7 +27,7 @@ test("defaults leave ReductBridge disabled when ROS is not detected", () => {
   assert.equal(config.store.bucket.quotaType, "FIFO");
   assert.equal(config.store.bucket.quotaSize, "1GB");
   assert.equal(config.bridge.variant, undefined);
-  assert.equal(config.bridge.rosDistro, "auto");
+  assert.equal(config.bridge.rosDistro, "");
   assert.equal(config.bridge.preset, "ros");
   assert.equal(config.bridge.toml, "");
   assert.equal(config.bridge.enabled, false);
@@ -48,12 +49,20 @@ test("readOrCreateApiToken generates a unique token and persists it", () => {
   assert.notEqual(readOrCreateApiToken(other), first);
 });
 
-test("defaults detect the sourced ROS environment without storing a distro", () => {
+test("defaults store the sourced ROS distro for the selected preset", () => {
   const config = defaults({ ROS_DISTRO: "lyrical", ROS_VERSION: "2" });
   assert.equal(config.bridge.enabled, true);
   assert.equal(config.bridge.preset, "ros");
-  assert.equal(config.bridge.rosDistro, "auto");
+  assert.equal(config.bridge.rosDistro, "lyrical");
   assert.equal(config.bridge.variant, undefined);
+});
+
+test("normalizes the legacy automatic ROS setting", () => {
+  const config = normalizeConfig(
+    { bridge: { preset: "ros", rosDistro: "auto" } },
+    { ROS_DISTRO: "jazzy", ROS_VERSION: "2" },
+  );
+  assert.equal(config.bridge.rosDistro, "jazzy");
 });
 
 test("an explicit ROS distro overrides the sourced environment", () => {
