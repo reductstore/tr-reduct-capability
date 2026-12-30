@@ -21,6 +21,12 @@
       "url": "https://github.com/reductstore/reduct-bridge/releases/download/v0.5.7/bridge-ros2-humble.x86_64-unknown-linux-gnu.tar.gz"
     },
     {
+      "bin": "reduct-bridge-ros2-lyrical",
+      "entry": "reduct-bridge",
+      "sha256": "641df5a76c1f4e65df433f06c05b291cb0fae2e746505a4964bbd13a29b542d5",
+      "url": "https://github.com/reductstore/reduct-bridge/releases/download/v0.5.7/bridge-ros2-lyrical.x86_64-unknown-linux-gnu.tar.gz"
+    },
+    {
       "bin": "reduct-bridge-ros1",
       "entry": "reduct-bridge",
       "sha256": "81d943338f443a289c3a7748915d3a097b47cd411c4a1d51ccba3c6aef34b32d",

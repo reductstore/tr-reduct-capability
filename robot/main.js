@@ -132,6 +132,10 @@ async function publishStatus(message) {
   data.update("/device/store/error", storeStatus.error || null);
   data.update("/device/store/log", storeStatus.log || null);
   data.update("/device/store/replications", replications);
+  data.update(
+    "/device/bridge/detectedDistro",
+    bridgeStatus.detectedDistro || null,
+  );
   data.update("/device/bridge/running", bridgeStatus.running);
   data.update("/device/bridge/pid", bridgeStatus.pid || null);
   data.update("/device/bridge/error", bridgeStatus.error || null);

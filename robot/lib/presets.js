@@ -12,7 +12,7 @@ prefix = "bridge/"
 }
 
 function ros2Distro(variant) {
-  return variant === "ros2-humble" ? "humble" : "jazzy";
+  return variant.slice("ros2-".length);
 }
 
 const PRESETS = {
@@ -94,7 +94,9 @@ inputs = ["uptime"]
 };
 
 function renderPreset(preset, store, variant) {
-  const build = PRESETS[preset];
+  const name =
+    preset === "ros" ? (variant === "ros1" ? "ros1" : "ros2") : preset;
+  const build = PRESETS[name];
   if (!build) throw new Error(`Unsupported ReductBridge preset: ${preset}`);
   return build(store, variant);
 }
